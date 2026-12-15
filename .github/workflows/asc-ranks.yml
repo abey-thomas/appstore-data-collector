@@ -1,0 +1,33 @@
+name: ASC rank collection
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Recollect today's observations
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: asc-ranks
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: vars.ASC_COLLECTION_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node --test
+      - run: node asc-collector.mjs
+        env:
+          ASC_MCP_URL: ${{ secrets.ASC_MCP_URL }}
+          RANK_JOB_TOKEN: ${{ secrets.RANK_JOB_TOKEN }}
+          RANK_ALL: ${{ inputs.all }}
