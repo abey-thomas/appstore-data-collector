@@ -15,6 +15,8 @@ Configure Actions repository secrets `ASC_MCP_URL` (HTTPS origin only) and `RANK
 3. Compare private keyword observations by storefront and term, verify date/coverage, and confirm missing/failed results are not stored as unranked. Live Apple endpoint behavior must be verified; offline tests alone do not establish parity.
 4. Disable the old schedule only once public collection has succeeded and private coverage is verified. Avoid overlapping writer runs. Update health monitoring. To roll back, set `ASC_COLLECTION_ENABLED=false` and restore the old workflow when capacity is available.
 
-## Radar adapter
+## Radar collection
 
-Not yet included. Use an operation-scoped authenticated task/result interface rather than providing a direct database-edit credential to this repository. Keep private research configuration and results separate.
+The Radar runner has its own workflow. It fetches approved Apple endpoints, sends the fields used by the collector to the private API, and prints a completion status. Configure repository secrets `RADAR_MCP_URL` (HTTPS origin) and `RADAR_JOB_TOKEN` (the dedicated collection credential). Keep credentials and research payloads out of logs and artifacts.
+
+Run `node --test` for transport tests. For live acceptance, deploy the private service before dispatching the Radar workflow on `main` with `wide_scan=auto`. The private service tracks coverage and resumes incomplete targets.

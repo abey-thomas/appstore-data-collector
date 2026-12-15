@@ -1,0 +1,23 @@
+name: Collector transport tests
+on:
+  pull_request:
+    paths:
+      - '**.mjs'
+      - '.github/workflows/collector-tests.yml'
+      - '.github/workflows/radar.yml'
+  push:
+    branches: [radar-public-collector-v1]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: node --test

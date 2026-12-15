@@ -1,0 +1,34 @@
+name: Radar collection (manual acceptance)
+
+# Add the regular Saturday/Sunday schedule only after private ingress deployment and live verification.
+on:
+  workflow_dispatch:
+    inputs:
+      wide_scan:
+        description: 'Monthly wide scan: auto, 0 (skip), 1 (force)'
+        type: choice
+        options: [auto, '0', '1']
+        default: auto
+permissions:
+  contents: read
+concurrency:
+  group: radar-collection
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: node --test
+      - run: node radar-collector.mjs
+        env:
+          RADAR_MCP_URL: ${{ secrets.RADAR_MCP_URL }}
+          RADAR_JOB_TOKEN: ${{ secrets.RADAR_JOB_TOKEN }}
+          WIDE_SCAN: ${{ inputs.wide_scan }}
