@@ -22,20 +22,20 @@ test("private transport keeps credentials out of Apple requests and never prints
       assert.equal(opts.headers.Authorization,undefined);
       assert.equal(u.searchParams.get("term"),"private");
       appleCalls++;
-      return json({resultCount:appleCalls===1?0:1,results:appleCalls===1?[]:[{trackId:1,trackName:"private competitor"}]});
+      return json({resultCount:appleCalls===1?0:1,results:appleCalls===1?[]:[{trackId:1,trackName:"private competitor",description:"unused field"}]});
     }
     assert.equal(u.origin,origin);assert.equal(opts.headers.authorization,"Bearer "+token);
     const p=JSON.parse(opts.body);
     if(u.pathname.endsWith("/start"))return json({runId,period});
     if(u.pathname.endsWith("/plan"))return json({period,tasks:p.kind==="keywords"?[{key:"private-key",requests:[valid]}]:[]});
-    if(u.pathname.endsWith("/ingest")){assert.equal(p.responses[0].length,2);return json({accepted:true});}
+    if(u.pathname.endsWith("/ingest")){assert.equal(p.responses[0].length,2);assert.deepEqual(JSON.parse(p.responses[0][1].text).results,[{trackId:1,trackName:"private competitor"}]);return json({accepted:true});}
     if(u.pathname.endsWith("/finish")){assert.equal(p.interrupted,false);return json({complete:true});}
     throw Error("unexpected");
   };
   assert.equal(await run({origin,token,fetcher,clock:()=>time,pause:async ms=>{time+=ms;},log:x=>log.push(x)}),true);
   assert.equal(appleCalls,2);
   assert.deepEqual(log,["Collection completed."]);
-  assert.equal(calls.filter(p=>p.endsWith("/plan")).length,5);
+  assert.equal(calls.filter(p=>p.endsWith("/plan")).length,6);
 });
 test("malicious plan stops without contacting unknown host or logging payload",async()=>{
   const calls=[],logs=[];

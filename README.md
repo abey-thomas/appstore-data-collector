@@ -15,13 +15,8 @@ Configure Actions repository secrets `ASC_MCP_URL` (HTTPS origin only) and `RANK
 3. Compare private keyword observations by storefront and term, verify date/coverage, and confirm missing/failed results are not stored as unranked. Live Apple endpoint behavior must be verified; offline tests alone do not establish parity.
 4. Disable the old schedule only once public collection has succeeded and private coverage is verified. Avoid overlapping writer runs. Update health monitoring. To roll back, set `ASC_COLLECTION_ENABLED=false` and restore the old workflow when capacity is available.
 
-## Radar adapter
+## Radar collection
 
-Not yet included. Use an operation-scoped authenticated task/result interface rather than providing a direct database-edit credential to this repository. Keep private research configuration and results separate.
+The Radar runner has its own workflow. It fetches approved Apple endpoints, sends the fields used by the collector to the private API, and prints a completion status. Configure repository secrets `RADAR_MCP_URL` (HTTPS origin) and `RADAR_JOB_TOKEN` (the dedicated collection credential). Keep credentials and research payloads out of logs and artifacts.
 
-
-## Radar collection (staged)
-
-The generic Radar runner is a separate workflow from ASC. It does not contain private search terms, source data, Cloudflare API tokens or D1 identifiers. It requires repository secrets `RADAR_MCP_URL` (HTTPS origin only) and `RADAR_JOB_TOKEN` (dedicated 32+ character credential matching the private collector service). Never paste their values into issues, commits, job inputs or logs.
-
-Before merging or activating, verify the private service locally and deploy it through its authorized deployment process. The workflow is manual-only until an accepted live run confirms private source coverage, recovery, quotas and public-log privacy. Run `node --test` to test the transport without real credentials. Use the manual workflow on main with `wide_scan=auto`; the private service determines which targets are pending. A failed/incomplete run must be investigated via private diagnostics, never by printing raw task payloads. No workflow artifacts or caches store research. Only after acceptance should the owner add the regular weekly collection and catch-up schedule, then retire the previous scheduled runner.
+Run `node --test` for transport tests. For live acceptance, deploy the private service before dispatching the Radar workflow on `main` with `wide_scan=auto`. The private service tracks coverage and resumes incomplete targets.

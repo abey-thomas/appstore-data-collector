@@ -20,8 +20,37 @@ export function validateAppleRequest(spec){
   if(spec.retryEmpty===true&&!(u.hostname==="itunes.apple.com"&&u.pathname==="/search"))throw safeError();
   return {u,headers};
 }
+const searchFields=["trackId","trackName","artistName","userRatingCount","currentVersionReleaseDate","supportedDevices"];
+const reviewFields=["userReviewId","rating","title","body","date","name","voteCount"];
+function pick(row,fields){
+  if(!row||typeof row!=="object"||Array.isArray(row))return row;
+  return Object.fromEntries(fields.filter(key=>Object.hasOwn(row,key)).map(key=>[key,row[key]]));
+}
+function compactApple(url,text){
+  // Keep the fields used by private validation and collection. Leave malformed input for the Worker to reject.
+  try{
+    if(url.pathname==="/search"){
+      const body=JSON.parse(text);
+      if(Array.isArray(body?.results))return JSON.stringify({resultCount:body.resultCount,results:body.results.map(row=>pick(row,searchFields))});
+    }
+    if(url.pathname.endsWith("/userReviewsRow")){
+      const body=JSON.parse(text);
+      if(Array.isArray(body?.userReviewList))return JSON.stringify({userReviewList:body.userReviewList.map(row=>{
+        const review=pick(row,reviewFields);
+        if(review!==row&&row.developerResponse)review.developerResponse=true;
+        return review;
+      })});
+    }
+    if(url.hostname==="rss.marketingtools.apple.com"){
+      const body=JSON.parse(text);
+      if(Array.isArray(body?.feed?.results))return JSON.stringify({feed:{results:body.feed.results.map(row=>pick(row,["id"]))}});
+    }
+  }catch{}
+  return text;
+}
 function isEmpty(r){
-  try{return r.status===200&&Array.isArray(JSON.parse(r.text).results)&&JSON.parse(r.text).results.length===0}catch{return false}
+  if(r.status!==200)return false;
+  try{const results=JSON.parse(r.text).results;return Array.isArray(results)&&results.length===0}catch{return false}
 }
 async function readBounded(r,max){
   if(Number(r.headers.get("content-length")??0)>max||!r.body)throw safeError();
@@ -37,9 +66,22 @@ export async function run({origin,token,wideScan="auto",fetcher=fetch,pause=slee
   const deadline=clock()+deadlineMs;
   const ensureTime=()=>{if(clock()>=deadline)throw safeError();};
   async function api(path,body){
-    const r=await fetcher(new URL("/collector/v1/"+path,u),{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(60_000)});
-    if(!r.ok)throw safeError();
-    return JSON.parse(await readBounded(r,2_000_000));
+    const url=new URL("/collector/v1/"+path,u);
+    const payload=JSON.stringify(body);
+    const attempts=path==="start"?1:3;
+    for(let attempt=0;attempt<attempts;attempt++){
+      let response;
+      try{
+        response=await fetcher(url,{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:payload,redirect:"error",signal:AbortSignal.timeout(60_000)});
+        if(response.ok)return JSON.parse(await readBounded(response,2_000_000));
+      }catch{
+        await response?.body?.cancel().catch(()=>{});
+      }
+      if(response&&!response.ok)await response.body?.cancel().catch(()=>{});
+      if(response&&response.status>=400&&response.status<500&&response.status!==409)throw safeError();
+      if(attempt+1<attempts)await pause(2000*(attempt+1));
+    }
+    throw safeError();
   }
   const last=new Map();
   async function apple(spec){
@@ -53,7 +95,7 @@ export async function run({origin,token,wideScan="auto",fetcher=fetch,pause=slee
       try{
         const r=await fetcher(a,{headers:{"User-Agent":"appstore-data-collector/1.0",...headers},redirect:"error",signal:AbortSignal.timeout(20_000)});
         status=r.status;
-        if(status===200)text=await readBounded(r,limit);
+        if(status===200)text=compactApple(a,await readBounded(r,limit));
         else{const ra=Number(r.headers.get("retry-after"));if(Number.isFinite(ra)&&ra>0)backoff=Math.min(60_000,ra*1000);await r.body?.cancel().catch(()=>{});}
       }catch{status=0;text="";}
       if((status===0||status===403||status===429||status>=500)&&attempt<2){await pause(backoff);continue;}
@@ -83,6 +125,8 @@ export async function run({origin,token,wideScan="auto",fetcher=fetch,pause=slee
         if(accepted.accepted!==true)throw safeError();
       }
     }
+    // The Worker promotes monthly candidates separately from the last prefix write.
+    await api("plan",{runId,kind:"wide",wideScan});
     interrupted=false;
   }catch{interrupted=true;}
   finally{
