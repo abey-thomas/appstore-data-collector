@@ -18,3 +18,10 @@ Configure Actions repository secrets `ASC_MCP_URL` (HTTPS origin only) and `RANK
 ## Radar adapter
 
 Not yet included. Use an operation-scoped authenticated task/result interface rather than providing a direct database-edit credential to this repository. Keep private research configuration and results separate.
+
+
+## Radar collection (staged)
+
+The generic Radar runner is a separate workflow from ASC. It does not contain private search terms, source data, Cloudflare API tokens or D1 identifiers. It requires repository secrets `RADAR_MCP_URL` (HTTPS origin only) and `RADAR_JOB_TOKEN` (dedicated 32+ character credential matching the private collector service). Never paste their values into issues, commits, job inputs or logs.
+
+Before merging or activating, verify the private service locally and deploy it through its authorized deployment process. The workflow is manual-only until an accepted live run confirms private source coverage, recovery, quotas and public-log privacy. Run `node --test` to test the transport without real credentials. Use the manual workflow on main with `wide_scan=auto`; the private service determines which targets are pending. A failed/incomplete run must be investigated via private diagnostics, never by printing raw task payloads. No workflow artifacts or caches store research. Only after acceptance should the owner add the regular weekly collection and catch-up schedule, then retire the previous scheduled runner.
