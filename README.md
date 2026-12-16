@@ -19,4 +19,4 @@ Configure Actions repository secrets `ASC_MCP_URL` (HTTPS origin only) and `RANK
 
 The Radar runner has its own workflow. It fetches approved Apple endpoints, sends the fields used by the collector to the private API, and prints a completion status. Configure repository secrets `RADAR_MCP_URL` (HTTPS origin) and `RADAR_JOB_TOKEN` (the dedicated collection credential). Keep credentials and research payloads out of logs and artifacts.
 
-Run `node --test` for transport tests. For live acceptance, deploy the private service before dispatching the Radar workflow on `main` with `wide_scan=auto`. The private service tracks coverage and resumes incomplete targets.
+Radar runs Saturday and Sunday at 18:30 UTC. Sunday catches up any unfinished weekly targets. The private service tracks coverage and decides when to run the monthly wide scan. To resume manually, dispatch the Radar workflow on `main` with `wide_scan=auto`. Run `node --test` for transport tests.
