@@ -1,7 +1,9 @@
 name: ASC rank collection
 on:
   schedule:
-    - cron: '0 4 * * *'
+    # Primary and pending-only recovery; avoid top-of-hour scheduler load.
+    - cron: '17 4 * * *'
+    - cron: '17 5 * * *'
   workflow_dispatch:
     inputs:
       all:
