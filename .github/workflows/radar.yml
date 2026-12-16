@@ -1,7 +1,9 @@
-name: Radar collection (manual acceptance)
-
-# Add the regular Saturday/Sunday schedule only after private ingress deployment and live verification.
+name: Radar collection
 on:
+  schedule:
+    - cron: '30 18 * * 6'
+    # Sunday catch-up resumes the same ISO week. The private service decides when the monthly wide scan is due.
+    - cron: '30 18 * * 0'
   workflow_dispatch:
     inputs:
       wide_scan:
@@ -31,4 +33,4 @@ jobs:
         env:
           RADAR_MCP_URL: ${{ secrets.RADAR_MCP_URL }}
           RADAR_JOB_TOKEN: ${{ secrets.RADAR_JOB_TOKEN }}
-          WIDE_SCAN: ${{ inputs.wide_scan }}
+          WIDE_SCAN: ${{ inputs.wide_scan || 'auto' }}
